@@ -948,7 +948,6 @@ const R_FUNIL = [
   ["WhatsApp disparado", r => r.WPP_DISPARO === 1, "", "Conta com conversa de WhatsApp iniciada pela operação na Connecta (operador ou disparo em massa), ligada à conta pelo telefone.", "wpp"],
   ["Respondeu o WhatsApp", r => r.WPP_RESPONDEU === 1, "", "Conta em que o cliente mandou pelo menos 1 mensagem na conversa.", "wpp"],
   ["Contato efetivo voz", r => r.CE_VOZ === 1, "", "Atuação, em negociação, recusa ou cesta completa por voz."],
-  ["Conversa ativa WhatsApp", r => r.CE_VOZ !== 1 && r.CE_WPP === 1, "", "Contato efetivo só pelo WhatsApp."],
   ["Agendamento com negociação", r => r.RESULTADO === "ATUACAO" || r.RESULTADO === "PROMESSA", "", "Atuação (chave PIX, boleto, cartão, C6 Pay) ou promessa."],
   ["Finalização por recusa", r => r.RESULTADO === "RECUSA", "", ""],
   ["Finalização por Cesta completa", r => r.RESULTADO === "CESTA", "", ""],
@@ -958,7 +957,7 @@ const R_FUNIL = [
   ["Das disponíveis: sem lead na qualificação", r => r.DISCADO !== 1 && r.TRAB_CRM !== 1 && r.BLOCKLIST !== 1 && r.COM_LEAD !== 1, "aux", "Conta aberta que não entrou no mailing da rentabilização."]
 ];
 const R_DIA = [["MAILING_ENTRADA","Entrada de mailing"],["MAILING_ENTRADA_BALDE","dos quais do balde"],["CONTAS_ABERTAS","Contas abertas"],["CNPJS_DISCADOS","Discagens"],["SPIN","Spin"],
-  ["ALO","Alô"],["CONTATO_EFETIVO_VOZ","Contato efetivo voz"],["CONVERSA_WPP","Conversa WhatsApp"],["WPP_DISPAROS","WhatsApp disparado"],["WPP_RESPOSTAS","Respondeu WhatsApp"],["AGEND_NEGOCIACAO","Agendamento Encarteirado"],["RECUSA","Recusa"],["CESTA","Cesta completa"],["AGENDAMENTO","Agend. em aberto"]];
+  ["ALO","Alô"],["CONTATO_EFETIVO_VOZ","Contato efetivo voz"],["WPP_DISPAROS","WhatsApp disparado"],["WPP_RESPOSTAS","Respondeu WhatsApp"],["AGEND_NEGOCIACAO","Agendamento Encarteirado"],["RECUSA","Recusa"],["CESTA","Cesta completa"],["AGENDAMENTO","Agend. em aberto"]];
 function renderRenta(){
   const v = $("#v_renta");
   if (!S.rentaC){ v.innerHTML = '<div class="card"><h2>Rentabilização</h2><p class="hint" style="margin:0">A base carregada não tem as abas da rentabilização. Rode a query <b>C6_CXPJ_RENTABILIZACAO_FUNIL</b> e cole as três saídas como abas no Excel do funil (ou suba um Excel só com essas duas abas: o painel mantém o funil que já está publicado).</p></div>'; return; }
@@ -991,6 +990,27 @@ function renderRenta(){
     }
   });
   h += '</tbody></table></div><p class="legend2" style="margin:8px 0 0">Passe o mouse no nome da etapa para ver a regra. Lead na blocklist e contas disponíveis contam só as contas não trabalhadas; Balde = trabalhado + blocklist + disponíveis.</p></div>';
+  /* WhatsApp para contas sem alo (recorte apartado) */
+  if (temWpp){
+    const SA = [
+      ["Contas sem alô para humano", r => r.ALO !== 1, "b", "Contas do balde que não tiveram alô para humano (discador ou voz no CRM)."],
+      ["WhatsApp disparado", r => r.ALO !== 1 && r.WPP_DISPARO === 1, "", "Contas sem alô com conversa de WhatsApp iniciada pela operação na Connecta."],
+      ["Respondeu o WhatsApp", r => r.ALO !== 1 && r.WPP_RESPONDEU === 1, "", "Contas sem alô em que o cliente mandou pelo menos 1 mensagem."]];
+    const fr = v => isFinite(v) ? fPct(v) : '<span style="color:var(--muted)">–</span>';
+    const nSA = C.filter(SA[0][1]).length;
+    h += '<div class="card"><h2>WhatsApp para contas sem alô</h2><p class="hint" style="margin-top:0">Recorte do funil acima só com as contas do balde que não tiveram alô para humano. Cada conta conta uma vez.</p>'
+      + '<div class="tscroll"><table class="x funil"><thead><tr><th>Etapa</th>' + meses.map(m => '<th class="num">Contas ' + fMesAno(m) + '</th>').join("") + '<th class="num tot">Total</th><th class="num">% das sem alô</th></tr></thead><tbody>';
+    SA.forEach(([nome, f, cl, dica]) => {
+      const tot = C.filter(f).length;
+      h += '<tr' + (cl ? ' class="destaque"' : '') + '><td class="name" title="' + esc(dica) + '">' + (cl ? '<b>' + esc(nome) + '</b>' : esc(nome)) + '</td>'
+        + meses.map(m => '<td class="num">' + fInt(C.filter(r => r.MES_CONTA === m && f(r)).length) + '</td>').join("")
+        + '<td class="num tot"><b>' + fInt(tot) + '</b></td><td class="num">' + fPct(div(tot, nSA)) + '</td></tr>';
+    });
+    const rt = l => div(l.filter(SA[2][1]).length, l.filter(SA[1][1]).length);
+    h += '<tr class="aux"><td class="name" title="Contas sem alô que responderam ÷ contas sem alô com disparo.">Retorno do WhatsApp (respondeu ÷ disparado)</td>'
+      + meses.map(m => '<td class="num">' + fr(rt(C.filter(r => r.MES_CONTA === m))) + '</td>').join("")
+      + '<td class="num tot"><b>' + fr(rt(C)) + '</b></td><td class="num"></td></tr></tbody></table></div></div>';
+  }
   /* leads originados de abertura OK com agendamento */
   if (S.rentaA){
     const A = S.rentaA, SIT = [["DISCADO NO DIA AGENDADO","Discado no dia agendado"],["DISCADO EM OUTRO DIA","Discado em outro dia"],["PENDENTE DE DISCAGEM","Pendente de discagem"],["AGENDAMENTO FUTURO","Agendamento futuro"],["SEM LEAD","Sem lead na rentabilização"]];
@@ -1024,7 +1044,6 @@ function renderRenta(){
     ["SPIN", "Spin"],
     ["ALO", "Alô", r => r.ALO === 1, "DT_PRIMEIRO_ALO"],
     ["CEV", "Contato efetivo voz", r => r.CE_VOZ === 1, "DT_CE_VOZ"],
-    ["CEW", "Conversa WhatsApp", r => r.CE_VOZ !== 1 && r.CE_WPP === 1, "DT_CE_WPP"],
     ["WD", "WhatsApp disparado", r => r.WPP_DISPARO === 1, "DT_PRIMEIRO_DISPARO", "wpp"],
     ["WR", "Respondeu WhatsApp", r => r.WPP_RESPONDEU === 1, "DT_PRIMEIRA_RESPOSTA", "wpp"],
     ["NEG", "Agendamento Encarteirado", resN, "DT_RESULTADO"],
