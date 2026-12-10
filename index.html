@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="text/javascript" src="https://me.kes.v2.scr.kaspersky-labs.com/7EA5E9BB-55E1-4C31-9C21-4943DDFED2E4/main.js?attr=X2wCJmYhUPQYcje9gamdWjx93lZc8di6_dnaAuVxqxpxrn0jqSJdy7LYcDZk1-AyZ6Li76EZof40Ult9e32ldlUMpifhyty83UP3vNCfA6KEesaSA-Pz907hrQ8EJ_eWBIcun3aqZkVQu8jAL63Y40zQ4oUdfOpYrQ5H7NxafcOXluPC3u2Tps7JyK-1UigsjPhfW83cWij-_Kk7hWR6lg" charset="UTF-8"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <style>
@@ -512,7 +512,7 @@ async function readFile(file){
 
 /* ---------- dados ---------- */
 const NUMS = ["MAILING_DISPONIBILIZADO","TELEFONES_MAILING","TELEFONES_BLOQUEADOS","DISCAGEM","TRABALHADO_NOVO","TRABALHADO_TOTAL",
-  "ATENDIDAS","ALO_NOVO","ALO_TOTAL","CONTATO_EFETIVO_NOVO","CPC_NOVO","VENDAS_NOVO","EM_NEGOCIACAO_NOVO","AGENDAMENTO_NOVO","AGENDAMENTO_WHATS_NOVO","VENDAS_INDICACAO","TELEFONES_ENRIQUECIDOS","TEL_NAO_PERTENCE","DISCAGEM_COMPLETADA","ERRO_APP_NOVO","VENDAS_VCLI","VENDAS_VCLI_FORA","VENDAS_LOCALIZADAS","INDICACAO_LOCALIZADA"];
+  "ATENDIDAS","ALO_NOVO","ALO_TOTAL","CONTATO_EFETIVO_NOVO","CPC_NOVO","VENDAS_NOVO","EM_NEGOCIACAO_NOVO","AGENDAMENTO_NOVO","AGENDAMENTO_WHATS_NOVO","VENDAS_INDICACAO","TELEFONES_ENRIQUECIDOS","TEL_NAO_PERTENCE","DISCAGEM_COMPLETADA","ERRO_APP_NOVO","VENDAS_VCLI","VENDAS_VCLI_FORA","VENDAS_LOCALIZADAS","INDICACAO_LOCALIZADA","VCLI_PROVISORIO"];
 const PERFIS = ["CORRENTISTA","NAO CORRENTISTA"];
 const PNOME = { "CORRENTISTA":"Correntista", "NAO CORRENTISTA":"Não correntista" };
 const META_PADRAO = {
@@ -741,7 +741,7 @@ const FUNIL = [
   ["Contas abertas (Visão Cliente)",  a => a.VENDAS_VCLI, "int", "vcli"],
   ["Contas abertas fora do mailing (Visão Cliente)", a => a.VENDAS_VCLI_FORA, "int", "vcliind"],
   ["Contas abertas total (Visão Cliente)", a => a.VENDAS_VCLI + a.VENDAS_VCLI_FORA, "int", "vclitot destaque"],
-  ["Contas abertas (localizadas)",    a => a.VENDAS_LOCALIZADAS, "int", "loc"],
+  ["Cantadas com conta aberta",       a => a.VENDAS_LOCALIZADAS, "int", "loc"],
   ["Contas abertas após tabulação (%)", a => div(a.VENDAS_LOCALIZADAS, a.VENDAS_NOVO), "pct", "loc"],
   ["Contas abertas sem venda tabulada", a => Math.max(0, a.VENDAS_VCLI - a.VENDAS_LOCALIZADAS), "int", "loc"],
   ["Indicações com conta aberta",     a => a.INDICACAO_LOCALIZADA, "int", "locind"],
@@ -902,10 +902,10 @@ function renderDia(){
     if ((cl === "vcli" && !S.vcli) || (cl === "loc" && !S.loc)) return;
     const ehPct = t.indexOf("pct") === 0;
     h += '<tr class="' + (cl || "") + (ehPct ? " pctrow" : "") + '"><td class="name stick">' + esc(nome) + '</td>'
-      + vis.map(d => '<td class="num' + (off(d) ? " off" : "") + '">' + (ehPct && !isFinite(f(porDia.get(d))) ? "–" : fmt(f(ehPct ? acum.get(d) : porDia.get(d)), t)) + '</td>').join("")
-      + '<td class="num sepl tot">' + (cl === "aux" ? "–" : fmt(f(T), t)) + '</td></tr>';
+      + vis.map(d => '<td class="num' + (off(d) ? " off" : "") + '">' + (ehPct && !isFinite(f(porDia.get(d))) ? "–" : fmt(f(ehPct ? acum.get(d) : porDia.get(d)), t)) + ((cl === "vcli" || cl === "loc") && porDia.get(d).VCLI_PROVISORIO ? " *" : "") + '</td>').join("")
+      + '<td class="num sepl tot">' + (cl === "aux" ? "–" : fmt(f(T), t)) + (cl === "vcli" && T.VCLI_PROVISORIO ? " *" : "") + '</td></tr>';
   });
-  h += '</tbody></table></div><p class="hint" style="margin:6px 0 0">Linhas de % (grifadas) = taxa acumulada do 1º dia até a data da coluna. Como os indicadores "novos" contam cada lead só no 1º dia do evento, a taxa de um dia isolado podia passar de 100% (ex.: o contato efetivo de hoje de um lead cujo alô foi ontem); no acumulado isso não acontece. Só aparecem dias com produção da operação; quando o indicador não teve movimento no dia, o % fica em branco (–) em vez de repetir o do dia anterior.</p></div>';
+  h += '</tbody></table></div><p class="hint" style="margin:6px 0 0">Linhas de % (grifadas) = taxa acumulada do 1º dia até a data da coluna. Como os indicadores "novos" contam cada lead só no 1º dia do evento, a taxa de um dia isolado podia passar de 100% (ex.: o contato efetivo de hoje de um lead cujo alô foi ontem); no acumulado isso não acontece. Só aparecem dias com produção da operação; quando o indicador não teve movimento no dia, o % fica em branco (–) em vez de repetir o do dia anterior. <b>*</b> = contas abertas provisórias: a Visão Cliente do C6 ainda não fechou esse dia (chega com 1 a 3 dias de atraso) e o número sobe na próxima foto.</p></div>';
   $("#v_dia").innerHTML = h;
 
   const ink = cssv("--muted") || "#666", grid = cssv("--line") || "#ddd";
@@ -1306,7 +1306,7 @@ document.addEventListener("drop", e => { e.preventDefault(); document.body.class
 function showEmpty(canWrite){
   $("#emptyTitle").textContent = canWrite ? "Carregue a primeira base" : "Nenhuma base publicada ainda";
   $("#emptyBody").innerHTML = canWrite
-    ? '<ol><li>Rode a <code>C6_CONEXAO_PJ_DIA_A_DIA_V2.sql</code> no SQL Server.</li><li>Salve o resultado como <code>.xlsx</code> ou <code>.csv</code> com cabeçalho.</li><li>Clique em <b>Atualizar base</b>.</li></ol>'
+    ? '<ol><li>Abra a pasta <code>R-007_Painel_C6_Dia_a_Dia</code> no SharePoint de Relatórios.</li><li>Confira no <code>conferencia.md</code> que não há ERRO.</li><li>Clique em <b>Atualizar base</b> e escolha o <code>C6PJ_painel_diadia_DDMM.xlsx</code> do dia.</li></ol>'
     : '<p style="color:var(--muted)">A base ainda não foi publicada. Assim que for carregada, os números aparecem aqui.</p>';
 }
 let isAdmin = false;
