@@ -1013,16 +1013,19 @@ function renderRenta(){
   }
   /* leads originados de abertura OK com agendamento */
   if (S.rentaA){
-    const A = S.rentaA, SIT = [["DISCADO NO DIA AGENDADO","Discado no dia agendado"],["DISCADO EM OUTRO DIA","Discado em outro dia"],["PENDENTE DE DISCAGEM","Pendente de discagem"],["AGENDAMENTO FUTURO","Agendamento futuro"],["SEM LEAD","Sem lead na rentabilização"]];
+    /* so aparecem os agendamentos discados e os futuros (pedido do David em 14/12: pendente, aguardando mailing e sem lead saem do painel) */
+    const SHOW = ["DISCADO NO DIA AGENDADO","DISCADO EM OUTRO DIA","AGENDAMENTO FUTURO"];
+    const A = S.rentaA.filter(x => SHOW.includes(x.SITUACAO_AGEND)), SIT = [["DISCADO NO DIA AGENDADO","Discado no dia agendado"],["DISCADO EM OUTRO DIA","Discado em outro dia"],["AGENDAMENTO FUTURO","Agendamento futuro"]];
     const cnt = (l, k) => l.filter(x => x.SITUACAO_AGEND === k).length, comLead = A.filter(x => x.COM_LEAD === 1).length;
-    /* base do %: leads ja trabalhados ou com agendamento vencido (no dia + outro dia + pendente = 100%) */
-    const venc = A.filter(x => x.COM_LEAD === 1 && x.SITUACAO_AGEND !== "AGENDAMENTO FUTURO").length;
-    h += '<div class="card"><div class="bar-head"><div><h2>Leads de abertura OK com agendamento</h2><p class="hint" style="margin:0">Contas tabuladas como abertura OK com agendamento para a qualificação. "No dia agendado" = discagem da campanha 1010 ou atendimento no CRM da rentabilização no dia marcado. % sobre os leads já discados ou com agendamento vencido.</p></div>'
-      + '<button class="btn ghost" id="btnAgdXlsx">Baixar pendentes (Excel)</button></div>'
+    /* base do %: agendamentos vencidos que aparecem no painel (no dia + outro dia = 100%).
+       A discagem conta em qualquer campanha (abertura ou renta), entao conta sem lead tambem pode estar como discada. */
+    const venc = A.filter(x => x.SITUACAO_AGEND !== "AGENDAMENTO FUTURO").length;
+    h += '<div class="card"><div class="bar-head"><div><h2>Leads de abertura OK com agendamento</h2><p class="hint" style="margin:0">Contas tabuladas como abertura OK com agendamento para a qualificação. Discagem = ligação em qualquer campanha (abertura ou rentabilização) depois do agendamento, ou atendimento no CRM da rentabilização; a ligação da própria abertura não conta. "No dia agendado" = primeira ligação até o dia marcado. % sobre os agendamentos vencidos que foram discados.</p></div>'
+      + '<button class="btn ghost" id="btnAgdXlsx">Baixar discados em outro dia (Excel)</button></div>'
       + '<div class="kpis" style="margin:12px 0">'
       + '<div class="kpi"><div class="n">Aberturas com agendamento</div><div class="v">' + fInt(A.length) + '</div><div class="s">' + fInt(comLead) + ' viraram lead na rentabilização</div></div>'
       + SIT.map(([k, t]) => { const n = cnt(A, k); return '<div class="kpi"><div class="n">' + t + '</div><div class="v">' + fInt(n) + '</div><div class="s">'
-          + (k === "SEM LEAD" ? fPct(div(n, A.length)) + ' das aberturas agendadas' : k === "AGENDAMENTO FUTURO" ? 'agendamento depois de hoje' : fPct(div(n, venc)) + ' dos leads') + '</div></div>'; }).join("")
+          + (k === "SEM LEAD" ? fPct(div(n, venc)) + ' dos agendamentos vencidos' : k === "AGENDAMENTO FUTURO" ? 'agendamento depois de hoje' : fPct(div(n, venc)) + ' dos agendamentos vencidos') + '</div></div>'; }).join("")
       + '</div>' + (() => { /* motivo das pendencias de discagem (base nova) */
         const P = A.filter(x => x.SITUACAO_AGEND === "PENDENTE DE DISCAGEM"); if (!P.length || !P.some(x => x.MOTIVO_PENDENCIA)) return "";
         const M = {}; P.forEach(x => { const m = x.MOTIVO_PENDENCIA || "SEM MOTIVO"; M[m] = (M[m] || 0) + 1; });
@@ -1085,7 +1088,7 @@ function renderRenta(){
   }
   v.innerHTML = h;
   const ba = $("#btnAgdXlsx"); if (ba) ba.onclick = () => {
-    const out = S.rentaA.filter(x => x.SITUACAO_AGEND === "PENDENTE DE DISCAGEM" || x.SITUACAO_AGEND === "DISCADO EM OUTRO DIA").map(x => ({ CNPJ:x.CNPJ_AGEND, "Tabulação":fDiaAno(x.DT_TABULACAO), "Status da abertura":x.STATUS_ABERTURA,
+    const out = S.rentaA.filter(x => x.SITUACAO_AGEND === "DISCADO EM OUTRO DIA").map(x => ({ CNPJ:x.CNPJ_AGEND, "Tabulação":fDiaAno(x.DT_TABULACAO), "Status da abertura":x.STATUS_ABERTURA,
       "Agendamento":x.DT_AGENDAMENTO ? x.DT_AGENDAMENTO.slice(8, 10) + "/" + x.DT_AGENDAMENTO.slice(5, 7) + "/" + x.DT_AGENDAMENTO.slice(0, 4) + " " + x.DT_AGENDAMENTO.slice(11, 16) : "", "Telefone do agendamento":x.TELEFONE_AGENDAMENTO,
       "Entrou no mailing":x.DT_ENTRADA_MAILING ? fDiaAno(x.DT_ENTRADA_MAILING) : "", "1ª discagem":x.DT_PRIMEIRA_DISCAGEM ? fDiaAno(x.DT_PRIMEIRA_DISCAGEM) : "", "Situação":x.SITUACAO_AGEND, "Motivo da pendência":x.MOTIVO_PENDENCIA || "" }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "Agendamentos"); XLSX.writeFile(wb, "Rentabilizacao_agendamentos_" + new Date().toISOString().slice(0, 10) + ".xlsx");
